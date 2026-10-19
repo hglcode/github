@@ -27,7 +27,7 @@ esac
 
 repo_path="${1#https://github.com/}"
 repo_path="${repo_path%/}"
-uri="https://api.github.com/repos/${repo_path}/releases?per_page=6"
+uri="https://api.github.com/repos/${repo_path}/tags?per_page=6"
 
 # 攒 curl 参数：无 token 时匿名，有 token 时带鉴权头
 set -- -s -f
@@ -38,8 +38,8 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
 fi
 
 if ! rsp=$(curl "$@" "$uri"); then
-  echo "Error: Failed to fetch releases for ${uri}" >&2
+  echo "Error: Failed to fetch tags for ${uri}" >&2
   exit 1
 fi
 
-printf '%s\n' "$rsp" | jq -r '.[] | .assets[]? | .browser_download_url'
+printf '%s\n' "$rsp" | jq -r '.[].name'
