@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+# 用法: garch <repo_url> [tag] [zip|tar.gz]
+# tag 省略则取最新；格式省略则默认 zip
+# 输出下载链接到 stdout，方便 curl -LO / xargs
+
+help() {
+    echo "Usage: $0 <https://github.com/owner/repo> [tag] [zip|tar.gz]" >&2
+}
+
+need() {
+    command -v "$1" >/dev/null 2>&1 || {
+        echo "Error: $1 is not installed." >&2
+        exit 1
+    }
+}
+need curl
+need jq
+
+[ $# -lt 1 ] && { help; exit 1; }
+
+case "$1" in
+  "https://github.com/"*) ;;
+  *) help; exit 1 ;;
+esac
+
+repo_path="${1#https://github.com/}"
+repo_path="${repo_path%/}"
+
+tag="${2:-}"
+fmt="${3:-zip}"   # zip 或 tar.gz
+
+# 没给 tag 就取最新的那个
+if [ -z "$tag" ]; then
+  set -- -s -f
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    set -- "$@" -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json"
+  fi
+  tag=$(curl "$@" "https://api.github.com/repos/${repo_path}/tags?per_page=1" | jq -r '.[0].name')
+  [ -z "$tag" ] || [ "$tag" = "null" ] && { echo "Error: no tags found" >&2; exit 1; }
+fi
+
+# 直接拼 codeload 归档链接
+case "$fmt" in
+  zip)
+    echo "https://codeload.github.com/${repo_path}/zip/refs/tags/${tag}"
+    ;;
+  tar.gz|tgz)
+    echo "https://codeload.github.com/${repo_path}/tar.gz/refs/tags/${tag}"
+    ;;
+  *)
+    echo "Error: fmt must be zip or tar.gz" >&2
+    exit 1
+    ;;
+esac
